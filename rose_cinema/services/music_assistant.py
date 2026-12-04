@@ -88,53 +88,50 @@ class MusicAssistantClient:
             r = await _call(ws, mid, "player_queues/items", queue_id=queue_id)
         return r.get("result") or []
 
-    async def remove_playlist(self, playlist_id: str) -> None:
-        """Remove an MA playlist and the ingested DJ tracks it references.
+    async def remove_playlist(
+        self, playlist_id: str | None, dj_urls: list[str] | None = None,
+    ) -> int:
+        """Remove an MA playlist and the DJ tracks ingested for it.
 
-        DJ patter MP3s live in MA's library via the builtin provider; the
-        playlist removal alone would leave them behind as dead entries.
+        DJ patter MP3s live in MA's library via the builtin provider, keyed
+        by their audio URL. Removing the playlist alone leaves them behind as
+        dead entries that 404 once the MP3 is deleted. The playlist's own
+        track list can miss some of them (failed or partial adds), so the
+        caller's URLs from the run are the main source; the playlist's
+        builtin tracks are added in case the two disagree.
+
+        Returns the number of DJ tracks removed. Raises if the playlist
+        itself could not be removed; the tracks are removed first either way.
         """
+        urls: list[str] = list(dict.fromkeys(dj_urls or []))
         async with self._session() as (ws, mid):
-            r = await _call(
-                ws, mid, "music/playlists/playlist_tracks",
-                item_id=playlist_id,
-                provider_instance_id_or_domain="library",
-            )
-            tracks = [] if _error(r) else (r.get("result") or [])
-            if isinstance(tracks, dict):
-                tracks = tracks.get("items", [])
-            for t in tracks:
-                if t.get("provider") != "builtin":
-                    continue
-                r_t = await _call(
-                    ws, mid, "music/tracks/get_track",
-                    item_id=t["item_id"],
-                    provider_instance_id_or_domain="builtin",
+            if playlist_id:
+                r = await _call(
+                    ws, mid, "music/playlists/playlist_tracks",
+                    item_id=playlist_id,
+                    provider_instance_id_or_domain="library",
                 )
-                lib = r_t.get("result") or {}
-                if _error(r_t) or lib.get("provider") != "library":
-                    logger.warning(
-                        "Could not resolve DJ track %s to library item: %s",
-                        t.get("item_id"), _error(r_t),
-                    )
-                    continue
-                r_rm = await _call(
+                tracks = [] if _error(r) else (r.get("result") or [])
+                if isinstance(tracks, dict):
+                    tracks = tracks.get("items", [])
+                for t in tracks:
+                    if t.get("provider") == "builtin" and t.get("item_id") not in urls:
+                        urls.append(t["item_id"])
+
+            removed = 0
+            for url in urls:
+                if await _remove_builtin_track(ws, mid, url):
+                    removed += 1
+
+            if playlist_id:
+                r = await _call(
                     ws, mid, "music/library/remove_item",
-                    media_type="track",
-                    library_item_id=lib["item_id"],
+                    media_type="playlist",
+                    library_item_id=playlist_id,
                 )
-                if _error(r_rm):
-                    logger.warning(
-                        "Failed to remove DJ track %s: %s",
-                        lib.get("uri"), _error(r_rm),
-                    )
-            r = await _call(
-                ws, mid, "music/library/remove_item",
-                media_type="playlist",
-                library_item_id=playlist_id,
-            )
-            if _error(r):
-                raise RuntimeError(f"MA remove_playlist failed: {_error(r)}")
+                if _error(r):
+                    raise RuntimeError(f"MA remove_playlist failed: {_error(r)}")
+        return removed
 
     async def save_as_playlist(
         self,
@@ -296,6 +293,32 @@ def _error(r: dict) -> str | None:
     if r.get("error_code") is not None:
         return f"{r['error_code']}: {r.get('details') or r.get('error')}"
     return r.get("error")
+
+
+async def _remove_builtin_track(ws, ids, url: str) -> bool:
+    """Remove the library track backed by builtin URL `url`, if MA has one.
+
+    MA answers get_track for a never-ingested URL with an error (it tries
+    to probe the URL), so a miss is normal and only logged at debug.
+    """
+    r = await _call(
+        ws, ids, "music/tracks/get_track",
+        item_id=url,
+        provider_instance_id_or_domain="builtin",
+    )
+    lib = r.get("result") or {}
+    if _error(r) or lib.get("provider") != "library":
+        logger.debug("No MA library track for %s: %s", url, _error(r))
+        return False
+    r_rm = await _call(
+        ws, ids, "music/library/remove_item",
+        media_type="track",
+        library_item_id=lib["item_id"],
+    )
+    if _error(r_rm):
+        logger.warning("Failed to remove DJ track %s: %s", lib.get("uri"), _error(r_rm))
+        return False
+    return True
 
 
 async def _call(ws, ids, command: str, **args) -> dict:
