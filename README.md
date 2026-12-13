@@ -138,6 +138,9 @@ This is what's deployed to `server03` today.
    TRUENAS_MAIL_URL=wss://<truenas>/api/current # optional: send expiry emails through TrueNAS's mail settings
    TRUENAS_MAIL_API_KEY=...                     # TrueNAS API key for a user whose only role is MAIL_WRITE
    APP_URL=https://<rose-cinema url>            # optional: link in the emails
+   TRACKS_VOLUME_TYPE=nfs4                      # optional: keep the track cache on NFS (default: /opt/containers/rose-cinema/tracks)
+   TRACKS_VOLUME_OPTS=addr=<nas>,nfsvers=4.2,hard
+   TRACKS_VOLUME_DEVICE=:/mnt/<pool>/music/rose-cinema
    ```
 
 5. Open `http://<host>:8765/` and click **Reauth Apple Music** (top right) to sign in with your Apple ID. This authorizes rose-cinema's track downloads and also sets up Music Assistant's Apple Music provider with the tokens (creating it if it doesn't exist; MA's own Apple sign-in fails while its bundled app token is revoked). Apple's authorization lasts about six months; the button shows a red notice when it's close to expiring.

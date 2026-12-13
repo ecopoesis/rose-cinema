@@ -31,6 +31,7 @@ services:
       - /opt/containers/rose-cinema:/app/data
       - ${ANTHROPIC_API_KEY_HOST_FILE:-/home/miker/.rose-cinema-anthropic}:/run/secrets/anthropic_api_key:ro
       - music-assistant_ma_data:/ma-data:ro
+      - tracks:/app/data/tracks
     environment:
       DATABASE_URL: postgresql+asyncpg://rose:${POSTGRES_PASSWORD:-rose}@postgres:5432/rose_cinema
       LLM_PROVIDER: ${LLM_PROVIDER:-anthropic}
@@ -71,3 +72,12 @@ services:
 volumes:
   music-assistant_ma_data:
     external: true
+  # Downloaded track cache. Defaults to a local folder; set TRACKS_VOLUME_* to put it on NFS,
+  # e.g. TYPE=nfs4, OPTS=addr=<nas>,nfsvers=4.2,hard, DEVICE=:/export/path.
+  # Docker keeps a volume's options once created: after changing them run
+  # `docker compose down` and `docker volume rm <project>_tracks` (removes only the definition).
+  tracks:
+    driver_opts:
+      type: ${TRACKS_VOLUME_TYPE:-none}
+      o: ${TRACKS_VOLUME_OPTS:-bind}
+      device: ${TRACKS_VOLUME_DEVICE:-/opt/containers/rose-cinema/tracks}
