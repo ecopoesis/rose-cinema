@@ -110,7 +110,7 @@ Full backlog: <https://github.com/ecopoesis/rose-cinema/issues>
 
 This is what's deployed to `server03` today.
 
-1. **Add the Music Assistant stack** in Portainer pointing at `server03/music-assistant/` in [nas-docker](https://github.com/ecopoesis/nas-docker). Bring it up, open `http://<host>:8095/`, create an admin user, add players (Sonos / AirPlay / webplayer / etc.).
+1. **Add the Music Assistant stack** in Komodo from [nas-docker](https://github.com/ecopoesis/nas-docker) `server03/music-assistant/`. Bring it up, open `http://<host>:8095/`, create an admin user, add players (Sonos / AirPlay / webplayer / etc.).
 2. **Generate an MA API token** in Settings → General → Security. You'll need it next.
 3. **Provide an Anthropic API key.** Either put the key (just the key, one line) in a file on the host — the stack bind-mounts `/home/miker/.rose-cinema-anthropic` read-only by default; set `ANTHROPIC_API_KEY_HOST_FILE` to use another path — or set `ANTHROPIC_API_KEY` as a stack env var (the env var wins). Create the file *before* starting the stack: Docker creates an empty directory at a missing bind-mount source, which rose-cinema treats as "no key". If that already happened (the file was missing at first start), `rmdir` the directory on the host, create the file, and restart the stack. The file must be a single line containing only the key.
 
