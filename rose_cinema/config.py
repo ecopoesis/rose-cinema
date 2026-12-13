@@ -69,7 +69,14 @@ class Settings(BaseSettings):
     squeezelite_path: str = Field(default="squeezelite")
 
     # Native streaming (direct Apple Music via Widevine)
-    apple_music_expiry_warn_days: int = Field(default=7)  # header warning window
+    apple_music_expiry_warn_days: int = Field(default=7)  # header warning + final email
+    apple_music_alert_days: int = Field(default=30)  # first warning email
+
+    # Alert email, sent through TrueNAS's mail settings (empty url disables)
+    truenas_mail_url: str = Field(default="")  # e.g. wss://nas.example.net/api/current
+    truenas_mail_api_key: str = Field(default="")  # key for a user with only MAIL_WRITE
+    truenas_mail_verify_tls: bool = Field(default=True)
+    app_url: str = Field(default="")  # rose-cinema's URL, for links in alert emails
     widevine_cdm_dir: str = Field(default="/usr/local/bin/widevine_cdm")
     native_stream_bitrate: str = Field(default="192k")
     native_stream_metaint: int = Field(default=16384)

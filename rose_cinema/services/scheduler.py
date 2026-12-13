@@ -12,6 +12,7 @@ from rose_cinema.config import settings
 from rose_cinema.models import PlaylistRun, Station
 from rose_cinema.repositories import PlaylistRunRecord
 from rose_cinema.repositories.sql import SqlPlaylistRunRepository
+from rose_cinema.services.apple_auth_alerts import check_apple_auth_expiry
 from rose_cinema.services.cleanup import trim_station_runs
 from rose_cinema.services.exclusions import get_global_excluded_artists, merge_exclusions
 from rose_cinema.services.music_assistant import get_music_assistant_client
@@ -72,6 +73,10 @@ class CronScheduler:
                     await self._cleanup_station(station)
                 except Exception:
                     logger.exception("Cleanup failed for station %s", station.id[:8])
+            try:
+                await check_apple_auth_expiry()
+            except Exception:
+                logger.exception("Apple Music expiry check failed")
 
     async def _check_station(self, station: Station, now: datetime) -> None:
         schedule = (station.cron_schedule or "").strip()
