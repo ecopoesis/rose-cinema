@@ -53,7 +53,7 @@ What's working:
 - ✅ Queue-based generation with PG LISTEN/NOTIFY — crash-recoverable, retry up to 3×, chain dispatch
 - ✅ LLM via the native Anthropic API (`claude-sonnet-5-5`) by default, or a local Ollama / any OpenAI-compatible endpoint
 - ✅ Per-run LLM token accounting: `GET /api/runs/{id}` and `GET /api/stations/{id}/runs` return `llm_input_tokens` / `llm_output_tokens` (covers completed and failed step attempts, retries included; can undercount if the worker is killed mid-step, and `test-playlist` previews are not counted)
-- ✅ Docker stacks for production deploy: `music-assistant` (playback), `rose-cinema` (this app + PostgreSQL), and optionally `ollama` (local LLM + Open WebUI for browser chat). Each is its own Portainer stack from this repo.
+- ✅ Docker stacks for production deploy: `music-assistant` (playback), `rose-cinema` (this app + PostgreSQL), and optionally `ollama` (local LLM + Open WebUI for browser chat). Each is its own Komodo stack; the app deploys from this repo, the supporting stacks from [nas-docker](https://github.com/ecopoesis/nas-docker) (`server03/`).
 
 In flight (see GitHub issues):
 
@@ -104,13 +104,13 @@ Full backlog: <https://github.com/ecopoesis/rose-cinema/issues>
 | `popularity_variety` | 0..1 | 0 = hits and top songs, 1 = deep cuts & B-sides (full effect needs the [MusicBrainz mirror](deploy/musicbrainz/README.md); prompt-only otherwise) |
 | `excluded_artists` | string list | artists never played on this station — not even as a featured guest or collaborator; cumulative with the global list (`PUT /api/settings/exclusions`, editable via "Excluded Artists" in the web UI) |
 
-## Quick start — production (Linux server + Portainer)
+## Quick start — production (Linux server + Komodo)
 
 > **Upgrading an existing deployment:** the default provider is now `anthropic`. If your stack sets `LLM_MODEL` to an Ollama model (e.g. `qwen3:…`), either change it to a Claude model / remove it, or set `LLM_PROVIDER=ollama` — otherwise generation fails with a provider/model mismatch error.
 
 This is what's deployed to `server03` today.
 
-1. **Add the Music Assistant stack** in Portainer pointing at `deploy/music-assistant/docker-compose.yml`. Bring it up, open `http://<host>:8095/`, create an admin user, add players (Sonos / AirPlay / webplayer / etc.).
+1. **Add the Music Assistant stack** in Portainer pointing at `server03/music-assistant/` in [nas-docker](https://github.com/ecopoesis/nas-docker). Bring it up, open `http://<host>:8095/`, create an admin user, add players (Sonos / AirPlay / webplayer / etc.).
 2. **Generate an MA API token** in Settings → General → Security. You'll need it next.
 3. **Provide an Anthropic API key.** Either put the key (just the key, one line) in a file on the host — the stack bind-mounts `/home/miker/.rose-cinema-anthropic` read-only by default; set `ANTHROPIC_API_KEY_HOST_FILE` to use another path — or set `ANTHROPIC_API_KEY` as a stack env var (the env var wins). Create the file *before* starting the stack: Docker creates an empty directory at a missing bind-mount source, which rose-cinema treats as "no key". If that already happened (the file was missing at first start), `rmdir` the directory on the host, create the file, and restart the stack. The file must be a single line containing only the key.
 
@@ -118,7 +118,7 @@ This is what's deployed to `server03` today.
    install -m 600 /dev/null ~/.rose-cinema-anthropic && $EDITOR ~/.rose-cinema-anthropic
    ```
 
-4. **Add the rose-cinema stack** in Portainer pointing at `docker-compose.yml` (repo root). This brings up PostgreSQL 17 + the radiobot app. Set these env vars:
+4. **Add the rose-cinema stack** in Komodo from this repo (run directory: repo root, `docker-compose.yml`; turn off auto-pull since it builds locally). This brings up PostgreSQL 17 + the radiobot app. Set these env vars:
 
    ```
    POSTGRES_PASSWORD=<choose a password>
@@ -141,7 +141,7 @@ This is what's deployed to `server03` today.
 
 ### Alternative: local LLM with Ollama
 
-To run without the Anthropic API, add the Ollama stack in Portainer pointing at `deploy/ollama/docker-compose.yml` (brings up `ollama` on host networking, port 11434, and `open-webui` at `http://<host>:3000/`), set these on the rose-cinema stack:
+To run without the Anthropic API, add the Ollama stack in Komodo from [nas-docker](https://github.com/ecopoesis/nas-docker) `server03/ollama/` (brings up `ollama` on host networking, port 11434, and `open-webui` at `http://<host>:3000/`), set these on the rose-cinema stack:
 
    ```
    LLM_PROVIDER=ollama

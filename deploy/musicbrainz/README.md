@@ -6,7 +6,7 @@ mirror's Postgres directly (artist MBIDs + discographies) via
 slider just degrades to prompt-only.
 
 Unlike the other stacks in `deploy/`, this one is **not** a compose file in
-this repo and is **not** Portainer-managed: [musicbrainz-docker]
+this repo; Komodo runs it as a files-on-host stack (`musicbrainz-docker`) from its checkout: [musicbrainz-docker]
 (https://github.com/metabrainz/musicbrainz-docker) ships its own repo with
 `admin/configure` tooling that assembles the compose project, so it runs as
 a plain `docker compose` project cloned on the server.
@@ -63,8 +63,8 @@ so no `search_path` setup is needed.
 
 ## Wire up rose-cinema
 
-Add to the rose-cinema stack env (Portainer → stack → env vars; remember
-git redeploys wipe env vars, so also record it in `.keys/portainer-env.json`):
+Add to the rose-cinema stack env (Komodo → stack `rose-cinema` → Environment; the value is
+the secret variable `ROSE_CINEMA_MUSICBRAINZ_DB_URL`):
 
 ```
 MUSICBRAINZ_DB_URL=postgresql+asyncpg://rose_ro:<pw>@host.docker.internal:5433/musicbrainz_db
